@@ -38,13 +38,13 @@ lint:
 	flake8 mockupdb tests
 
 test:
-	python setup.py test
+	python -m pytest tests
 
 test-all:
 	tox
 
 coverage:
-	coverage run --source mockupdb setup.py test
+	coverage run --source mockupdb -m pytest tests
 	coverage report -m
 	coverage html
 	open htmlcov/index.html
@@ -57,14 +57,12 @@ docs:
 	$(MAKE) -C docs html
 	open docs/_build/html/index.html
 
-release: clean
-	python setup.py sdist upload
-	python setup.py bdist_wheel upload
+release: dist
+	python -m twine upload dist/*
 
 dist: clean
-	python setup.py sdist
-	python setup.py bdist_wheel
+	python -m build
 	ls -l dist
 
 install: clean
-	python setup.py install
+	python -m pip install .

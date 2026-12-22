@@ -50,7 +50,7 @@ extensions = [
 
 intersphinx_mapping = {
     'python': ('https://docs.python.org/3/', None),
-    'pymongo': ('http://api.mongodb.com/python/current/', None),
+    'pymongo': ('https://pymongo.readthedocs.io/en/stable/', None),
 }
 
 primary_domain = 'py'

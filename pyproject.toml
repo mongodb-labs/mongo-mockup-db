@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mockupdb"
+dynamic = ["version", "readme"]
+description = "MongoDB Wire Protocol server library"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "A. Jesse Jiryu Davis", email = "jesse@mongodb.com" }]
+keywords = ["mongo", "mongodb", "wire protocol", "mockupdb", "mock"]
+requires-python = ">=3.9"
+dependencies = ["pymongo>=4"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Implementation :: CPython",
+]
+
+[project.urls]
+Homepage = "https://github.com/mongodb-labs/mongo-mockup-db"
+Documentation = "https://mockupdb.readthedocs.io/"
+Issues = "https://github.com/mongodb-labs/mongo-mockup-db/issues"
+
+[tool.setuptools]
+packages = ["mockupdb"]
+
+[tool.setuptools.package-data]
+mockupdb = ["server.pem"]
+
+[tool.setuptools.dynamic]
+version = { attr = "mockupdb.__version__" }
+readme = { file = ["README.rst", "CHANGELOG.rst"], content-type = "text/x-rst" }

@@ -35,15 +35,15 @@ to:
 
 We respond:
 
-   >>> request.replies({'ok': 1, 'maxWireVersion': 6})
+   >>> request.replies({'ok': 1, 'maxWireVersion': 9})
    True
 
 The `~MockupDB.receives` call blocks until it receives a request from the
 client. Responding to each "ismaster" call is tiresome, so tell the client
 to send the default response to all ismaster calls:
 
-   >>> responder = server.autoresponds('ismaster', maxWireVersion=6)
-   >>> client.admin.command('ismaster') == {'ok': 1, 'maxWireVersion': 6}
+   >>> responder = server.autoresponds('ismaster', maxWireVersion=9)
+   >>> client.admin.command('ismaster') == {'ok': 1, 'maxWireVersion': 9}
    True
 
 A call to `~MockupDB.receives` now blocks waiting for some request that
@@ -73,7 +73,7 @@ client's request to arrive on the main thread:
 
    >>> cmd = server.receives()
    >>> cmd
-   OpMsg({"insert": "coll", "ordered": true, "$db": "db", "$readPreference": {"mode": "primary"}, "documents": [{"_id": 1}]}, namespace="db")
+   OpMsg({"insert": "coll", "ordered": true, "$db": "db", "documents": [{"_id": 1}]}, namespace="db")
 
 (Note how MockupDB renders requests and replies as JSON, not Python.
 The chief differences are that "true" and "false" are lower-case, and the order
@@ -91,7 +91,7 @@ which is an `~pymongo.results.InsertOneResult`:
 
    >>> write_result = future()
    >>> write_result  # doctest: +ELLIPSIS
-   <pymongo.results.InsertOneResult object at ...>
+   InsertOneResult(...)
    >>> write_result.inserted_id
    1
 
@@ -200,7 +200,7 @@ To show off a difficult test that MockupDB makes easy, assert that
 PyMongo sends a ``writeConcern`` argument if you specify ``w=1``:
 
    >>> server = MockupDB()
-   >>> responder = server.autoresponds('ismaster', maxWireVersion=6)
+   >>> responder = server.autoresponds('ismaster', maxWireVersion=9)
    >>> port = server.run()
    >>>
    >>> # Specify w=1. This is distinct from the default write concern.
@@ -236,7 +236,8 @@ One of MockupDB's most useful features for testing your application is that it
 can assert that your application's requests match a particular pattern:
 
   >>> client = MongoClient(server.uri)
-  >>> future = go(client.db.collection.insert, {'_id': 1})
+  >>> collection = client.db.coll
+  >>> future = go(client.db.collection.insert_one, {'_id': 1})
   >>> # Assert the command name is "insert" and its parameter is "collection".
   >>> request = server.receives(OpMsg('insert', 'collection'))
   >>> request.ok()
@@ -482,12 +483,12 @@ Test Server Discovery And Monitoring
 To test PyMongo's server monitor, make the server a secondary:
 
    >>> hosts = [server.address_string]
-   >>> secondary_reply = OpReply({
+   >>> secondary_reply = {
    ...     'ismaster': False,
    ...     'secondary': True,
    ...     'setName': 'rs',
    ...     'hosts': hosts,
-   ...     'maxWireVersion': 6})
+   ...     'maxWireVersion': 9}
    >>> responder = server.autoresponds('ismaster', secondary_reply)
 
 Connect to the replica set:
@@ -503,12 +504,12 @@ Add a primary to the host list:
    >>> primary = MockupDB()
    >>> port = primary.run()
    >>> hosts.append(primary.address_string)
-   >>> primary_reply = OpReply({
+   >>> primary_reply = {
    ...     'ismaster': True,
    ...     'secondary': False,
    ...     'setName': 'rs',
    ...     'hosts': hosts,
-   ...     'maxWireVersion': 6})
+   ...     'maxWireVersion': 9}
    >>> responder = primary.autoresponds('ismaster', primary_reply)
 
 Client discovers it quickly if there's a pending operation:
