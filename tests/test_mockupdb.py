@@ -6,7 +6,6 @@
 import contextlib
 import datetime
 import os
-import ssl
 import sys
 import tempfile
 import unittest
@@ -24,8 +23,7 @@ except ImportError:
 
 from bson import (Binary, BSON, Code, DBRef, Decimal128, MaxKey, MinKey,
                   ObjectId, Regex, SON, Timestamp)
-from bson.codec_options import CodecOptions
-from pymongo import MongoClient, message, WriteConcern
+from pymongo import MongoClient, WriteConcern
 
 from mockupdb import (go, going, Command, CommandBase, Matcher, MockupDB,
                       Request, OpInsert, OP_MSG_FLAGS, OpMsg, OpQuery,
@@ -64,11 +62,14 @@ class TestGoing(unittest.TestCase):
 class TestRequest(unittest.TestCase):
     def _pack_request(self, ns, slave_ok):
         flags = 4 if slave_ok else 0
-        request_id, msg_bytes, max_doc_size = message.query(
-            flags, ns, 0, 0, {}, None, CodecOptions())
-
-        # Skip 16-byte standard header.
-        return msg_bytes[16:], request_id
+        # OP_QUERY body: flags, namespace, numberToSkip, numberToReturn, query.
+        msg_bytes = b''.join([
+            Struct('<i').pack(flags),
+            ns.encode('utf-8') + b'\x00',
+            Struct('<ii').pack(0, 0),
+            BSON.encode({}),
+        ])
+        return msg_bytes, 1
 
     def test_flags(self):
         request = Request()
@@ -287,20 +288,20 @@ class TestSSL(unittest.TestCase):
         server = MockupDB(ssl=True, auto_ismaster=True)
         server.run()
         self.addCleanup(server.stop)
-        client = MongoClient(server.uri, ssl_cert_reqs=ssl.CERT_NONE)
+        client = MongoClient(server.uri, tlsAllowInvalidCertificates=True)
         client.db.command('ismaster')
 
 
 class TestMockupDB(unittest.TestCase):
     def test_iteration(self):
-        server = MockupDB(auto_ismaster={'maxWireVersion': 3})
+        server = MockupDB(auto_ismaster={'maxWireVersion': 9})
         server.run()
         self.addCleanup(server.stop)
         client = MongoClient(server.uri)
 
         def send_three_docs():
             for i in range(3):
-                client.test.test.insert({'_id': i})
+                client.test.test.insert_one({'_id': i})
 
         with going(send_three_docs):
             j = 0
@@ -321,7 +322,7 @@ class TestMockupDB(unittest.TestCase):
         self.addCleanup(server.stop)
         ismaster = MongoClient(server.uri).admin.command('isMaster')
         self.assertEqual(ismaster['minWireVersion'], 0)
-        self.assertEqual(ismaster['maxWireVersion'], 6)
+        self.assertEqual(ismaster['maxWireVersion'], 9)
 
     def test_wire_version(self):
         server = MockupDB(auto_ismaster=True,
@@ -337,7 +338,7 @@ class TestMockupDB(unittest.TestCase):
     def test_unix_domain_socket(self):
         tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.sock')
         tmp.close()
-        server = MockupDB(auto_ismaster={'maxWireVersion': 3},
+        server = MockupDB(auto_ismaster={'maxWireVersion': 9},
                           uds_path=tmp.name)
         server.run()
         self.assertTrue(server.uri.endswith('.sock'),
@@ -358,7 +359,7 @@ class TestMockupDB(unittest.TestCase):
 
 class TestResponse(unittest.TestCase):
     def test_ok(self):
-        server = MockupDB(auto_ismaster={'maxWireVersion': 3})
+        server = MockupDB(auto_ismaster={'maxWireVersion': 9})
         server.run()
         self.addCleanup(server.stop)
         client = MongoClient(server.uri)
@@ -372,7 +373,7 @@ class TestResponse(unittest.TestCase):
 
 class TestOpMsg(unittest.TestCase):
     def setUp(self):
-        self.server = MockupDB(auto_ismaster={'maxWireVersion': 6})
+        self.server = MockupDB(auto_ismaster={'maxWireVersion': 9})
         self.server.run()
         self.addCleanup(self.server.stop)
         self.client = MongoClient(self.server.uri)

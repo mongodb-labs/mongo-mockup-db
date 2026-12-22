@@ -1239,14 +1239,14 @@ class MockupDB(object):
       - `min_wire_version`: the minWireVersion to include in ismaster responses
         if `auto_ismaster` is True, default 0.
       - `max_wire_version`: the maxWireVersion to include in ismaster responses
-        if `auto_ismaster` is True, default 6.
+        if `auto_ismaster` is True, default 9.
       - `uds_path`: a Unix domain socket path. MockupDB will attempt to delete
         the path if it already exists.
     """
 
     def __init__(self, port=None, verbose=False,
                  request_timeout=10, auto_ismaster=None,
-                 ssl=False, min_wire_version=0, max_wire_version=6,
+                 ssl=False, min_wire_version=0, max_wire_version=9,
                  uds_path=None):
         if port is not None and uds_path is not None:
             raise TypeError(
@@ -1299,10 +1299,10 @@ class MockupDB(object):
 
         if self._ssl:
             certfile = os.path.join(os.path.dirname(__file__), 'server.pem')
-            self._listening_sock = _ssl.wrap_socket(
-                self._listening_sock,
-                certfile=certfile,
-                server_side=True)
+            context = _ssl.SSLContext(_ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(certfile)
+            self._listening_sock = context.wrap_socket(
+                self._listening_sock, server_side=True)
         self._accept_thread = threading.Thread(target=self._accept_loop)
         self._accept_thread.daemon = True
         self._accept_thread.start()
@@ -1438,8 +1438,8 @@ class MockupDB(object):
         >>>
         >>> from pymongo import MongoClient
         >>> client = MongoClient(s.uri)
-        >>> responder = s.autoresponds('ismaster', maxWireVersion=6)
-        >>> client.admin.command('ismaster') == {'ok': 1, 'maxWireVersion': 6}
+        >>> responder = s.autoresponds('ismaster', maxWireVersion=9)
+        >>> client.admin.command('ismaster') == {'ok': 1, 'maxWireVersion': 9}
         True
 
         The remaining arguments are a :ref:`message spec <message spec>`:
@@ -1509,7 +1509,7 @@ class MockupDB(object):
         ...         print('logging: %r' % request)
         >>> responder = s.autoresponds(logger)
         >>> client.db.command('baz') == {'ok': 1, 'a': 2}
-        logging: OpMsg({"baz": 1, "$db": "db", "$readPreference": {"mode": "primaryPreferred"}}, namespace="db")
+        logging: OpMsg({"baz": 1, "$db": "db"}, namespace="db")
         True
 
         The synonym `subscribe` better expresses your intent if your handler
